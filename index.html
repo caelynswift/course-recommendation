@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Course Recommender — Knowledge Graph</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #ffffff;
+    --bg2:       #f5f4f0;
+    --bg3:       #eeecea;
+    --text:      #1e1e1c;
+    --text2:     #5a5a56;
+    --text3:     #8a8a84;
+    --border:    rgba(0,0,0,0.10);
+    --border2:   rgba(0,0,0,0.18);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --course-c:  #185FA5;
+    --career-c:  #0F6E56;
+    --skill-c:   #854F0B;
+    --elec-c:    #534AB7;
+    --warn-bg:   #FAEEDA;
+    --warn-text: #854F0B;
+    --info-bg:   #E6F1FB;
+    --info-text: #185FA5;
+    --succ-bg:   #EAF3DE;
+    --succ-text: #3B6D11;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:      #1a1a18;
+      --bg2:     #242422;
+      --bg3:     #2e2e2b;
+      --text:    #e8e6de;
+      --text2:   #b0ae a6;
+      --text3:   #888780;
+      --border:  rgba(255,255,255,0.10);
+      --border2: rgba(255,255,255,0.20);
+      --course-c: #85B7EB;
+      --career-c: #5DCAA5;
+      --skill-c:  #FAC775;
+      --elec-c:   #AFA9EC;
+      --warn-bg:  #412402;
+      --warn-text:#FAC775;
+      --info-bg:  #042C53;
+      --info-text:#85B7EB;
+      --succ-bg:  #173404;
+      --succ-text:#C0DD97;
+    }
+  }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--bg3);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem 1rem 4rem;
+  }
+
+  .page { max-width: 900px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 2rem; }
+  header h1 { font-size: 1.6rem; font-weight: 600; margin-bottom: .3rem; }
+  header p  { font-size: .9rem; color: var(--text2); max-width: 540px; margin: 0 auto; line-height: 1.6; }
+
+  .top { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 540px) { .top { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem;
+  }
+  .panel h3 {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .08em;
+    color: var(--text3); margin-bottom: 10px;
+  }
+
+  .chip-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px; padding: 4px 10px;
+    border-radius: 20px;
+    border: 0.5px solid var(--border2);
+    background: var(--bg2);
+    color: var(--text2);
+    cursor: pointer;
+    transition: all .15s;
+    user-select: none;
+    font-family: inherit;
+  }
+  .chip:hover { border-color: var(--course-c); color: var(--text); }
+  .chip.active-course { background: var(--info-bg); color: var(--info-text); border-color: var(--info-text); }
+  .chip.active-career { background: var(--succ-bg); color: var(--succ-text); border-color: var(--succ-text); }
+
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 10px; font-size: 12px; color: var(--text2);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  .graph-wrap {
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    background: var(--bg);
+    margin-bottom: 16px;
+  }
+  svg { display: block; }
+
+  .results {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1rem;
+  }
+  .results h3 {
+    font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .08em;
+    color: var(--text3); margin-bottom: 10px;
+  }
+
+  .rec-card {
+    background: var(--bg2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 10px 12px;
+    margin-bottom: 8px;
+  }
+  .rec-card:last-child { margin-bottom: 0; }
+  .rec-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .rec-name { font-size: 14px; font-weight: 500; }
+
+  .score-bar-wrap { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .score-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+  .score-fill { height: 100%; border-radius: 3px; transition: width .4s; }
+  .score-num { font-size: 12px; font-weight: 500; color: var(--text2); min-width: 36px; text-align: right; }
+
+  .rec-explain { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+  .badge {
+    font-size: 11px; padding: 2px 8px;
+    border-radius: 10px; font-weight: 500;
+  }
+  .badge-1 { background: var(--warn-bg); color: var(--warn-text); }
+  .badge-2 { background: var(--info-bg); color: var(--info-text); }
+  .badge-3 { background: var(--succ-bg); color: var(--succ-text); }
+  .badge-4 { background: var(--bg3); color: var(--text3); }
+
+  .empty {
+    font-size: 13px; color: var(--text3);
+    text-align: center; padding: 1.5rem 0;
+  }
+
+  footer {
+    text-align: center; margin-top: 2.5rem;
+    font-size: 11px; color: var(--text3);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>Course Recommender</h1>
+    <p>Select the courses you've completed and your career goal. The knowledge graph will score and recommend the best elective to take next.</p>
+  </header>
+
+  <div class="top">
+    <div class="panel">
+      <h3>Courses completed (select any)</h3>
+      <div class="chip-grid" id="course-chips"></div>
+    </div>
+    <div class="panel">
+      <h3>Career goal (select one)</h3>
+      <div class="chip-grid" id="career-chips"></div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="leg-dot" style="background:var(--course-c)"></div> Completed course</div>
+    <div class="legend-item"><div class="leg-dot" style="background:var(--career-c)"></div> Career goal</div>
+    <div class="legend-item"><div class="leg-dot" style="background:var(--skill-c)"></div> Skill</div>
+    <div class="legend-item"><div class="leg-dot" style="background:var(--elec-c)"></div> Elective (candidate)</div>
+  </div>
+
+  <div class="graph-wrap">
+    <svg id="kg" width="100%" viewBox="0 0 880 420"></svg>
+  </div>
+
+  <div class="results">
+    <h3>Top elective recommendations</h3>
+    <div id="rec-list">
+      <p class="empty">Select at least one completed course and a career goal to see recommendations.</p>
+    </div>
+  </div>
+
+  <footer>MIS 432 — AI in Business &nbsp;·&nbsp; Challenge A: Knowledge Graph + Scoring System</footer>
+</div>
+
+<script>
+const COURSES = [
+  {id:'c1', label:'Intro to Statistics'},
+  {id:'c2', label:'Business Analytics'},
+  {id:'c3', label:'Python Programming'},
+  {id:'c4', label:'Database Systems'},
+  {id:'c5', label:'Marketing Fundamentals'},
+  {id:'c6', label:'Financial Accounting'},
+  {id:'c7', label:'Organizational Behavior'},
+  {id:'c8', label:'Operations Management'},
+];
+
+const SKILLS = [
+  {id:'s1', label:'Data Analysis'},
+  {id:'s2', label:'SQL & Databases'},
+  {id:'s3', label:'Programming'},
+  {id:'s4', label:'Statistical Modeling'},
+  {id:'s5', label:'Business Strategy'},
+  {id:'s6', label:'Communication'},
+  {id:'s7', label:'Financial Literacy'},
+  {id:'s8', label:'Process Optimization'},
+];
+
+const CAREERS = [
+  {id:'k1', label:'Data Scientist'},
+  {id:'k2', label:'Product Manager'},
+  {id:'k3', label:'Financial Analyst'},
+  {id:'k4', label:'Operations Analyst'},
+];
+
+const ELECTIVES = [
+  {id:'e1', label:'Machine Learning'},
+  {id:'e2', label:'Data Visualization'},
+  {id:'e3', label:'Advanced SQL'},
+  {id:'e4', label:'Product Strategy'},
+  {id:'e5', label:'Corporate Finance'},
+  {id:'e6', label:'Supply Chain Mgmt'},
+  {id:'e7', label:'UX Research'},
+  {id:'e8', label:'Econometrics'},
+];
+
+const COURSE_SKILLS  = { c1:['s1','s4'], c2:['s1','s5'], c3:['s3','s1'], c4:['s2','s3'], c5:['s5','s6'], c6:['s7','s5'], c7:['s6','s5'], c8:['s8','s5'] };
+const CAREER_SKILLS  = { k1:['s1','s4','s3','s2'], k2:['s5','s6','s1','s3'], k3:['s7','s4','s1','s5'], k4:['s8','s2','s1','s5'] };
+const ELECTIVE_SKILLS= { e1:['s4','s3','s1'], e2:['s1','s6'], e3:['s2','s3'], e4:['s5','s6'], e5:['s7','s5'], e6:['s8','s2'], e7:['s6','s5'], e8:['s4','s7','s1'] };
+const ELECTIVE_DESC  = {
+  e1:'Builds predictive models using your statistical and programming foundations.',
+  e2:'Transforms raw data into clear visuals for business decision-makers.',
+  e3:'Deepens query writing and database design for large-scale data work.',
+  e4:'Frameworks for roadmaps, prioritization, and go-to-market planning.',
+  e5:'Valuation, capital markets, and hands-on financial modeling techniques.',
+  e6:'End-to-end logistics, inventory management, and process improvement.',
+  e7:'Qualitative research, user interviews, and usability testing methods.',
+  e8:'Statistical methods for causal inference and economic forecasting.',
+};
+
+let selectedCourses = new Set();
+let selectedCareer  = null;
+
+function allSkillsFor(ids, map) {
+  const s = new Set();
+  ids.forEach(id => (map[id]||[]).forEach(sk => s.add(sk)));
+  return s;
+}
+
+function scoreElective(elId, courseSkills, careerSkills) {
+  const elSkills     = new Set(ELECTIVE_SKILLS[elId]||[]);
+  const bridgeSkills = [...elSkills].filter(s => careerSkills.has(s));
+  const buildSkills  = [...elSkills].filter(s => !courseSkills.has(s) && careerSkills.has(s));
+  const reinforce    = [...elSkills].filter(s =>  courseSkills.has(s) && careerSkills.has(s));
+  const total        = ELECTIVE_SKILLS[elId].length || 1;
+  const raw          = (bridgeSkills.length*3 + buildSkills.length*2 + reinforce.length) / (total*3);
+  return { score: Math.round(raw*100), bridge: bridgeSkills.length, bridgeSkills, buildSkills, reinforceSkills: reinforce };
+}
+
+function skillLabel(id) { return (SKILLS.find(s=>s.id===id)||{label:id}).label; }
+
+function render() { renderGraph(); renderRecs(); }
+
+function renderRecs() {
+  const el = document.getElementById('rec-list');
+  if (!selectedCareer || selectedCourses.size===0) {
+    el.innerHTML='<p class="empty">Select at least one completed course and a career goal to see recommendations.</p>';
+    return;
+  }
+  const courseSkills = allSkillsFor([...selectedCourses], COURSE_SKILLS);
+  const careerSkills = new Set(CAREER_SKILLS[selectedCareer]||[]);
+  const scored = ELECTIVES
+    .map(e => ({...e, ...scoreElective(e.id, courseSkills, careerSkills)}))
+    .filter(e => e.score > 0)
+    .sort((a,b) => b.score - a.score);
+
+  if (!scored.length) { el.innerHTML='<p class="empty">No elective matches found for this combination.</p>'; return; }
+
+  const careerName = (CAREERS.find(c=>c.id===selectedCareer)||{}).label;
+  const fills  = ['#1D9E75','#185FA5','#BA7517','#534AB7'];
+  const badges = [
+    '<span class="badge badge-1">Top match</span>',
+    '<span class="badge badge-2">Strong match</span>',
+    '<span class="badge badge-3">Good match</span>',
+    '<span class="badge badge-4">Possible match</span>',
+  ];
+
+  el.innerHTML = scored.slice(0,4).map((e,i) => {
+    const shared = [...new Set([...e.buildSkills,...e.reinforceSkills])].map(skillLabel).join(', ') || 'general skills';
+    return `<div class="rec-card">
+      <div class="rec-top">
+        <span class="rec-name">${e.label}</span>
+        ${badges[i]||badges[3]}
+      </div>
+      <div class="score-bar-wrap">
+        <div class="score-bar"><div class="score-fill" style="width:${e.score}%;background:${fills[i]||fills[3]}"></div></div>
+        <span class="score-num">${e.score} / 100</span>
+      </div>
+      <div class="rec-explain">
+        Shares ${e.bridge} skill${e.bridge!==1?'s':''} with <strong>${careerName}</strong>: ${shared}. ${ELECTIVE_DESC[e.id]}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderGraph() {
+  const svg = document.getElementById('kg');
+  const W=880, H=420;
+  const isDark = matchMedia('(prefers-color-scheme:dark)').matches;
+  const textCol   = isDark ? '#c2c0b6' : '#3d3d3a';
+  const mutedCol  = isDark ? '#888780' : '#8a8a84';
+  const bgCol     = isDark ? '#1a1a18' : '#ffffff';
+  const edgeDim   = isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.07)';
+
+  const courseSkills = allSkillsFor([...selectedCourses], COURSE_SKILLS);
+  const careerSkills = selectedCareer ? new Set(CAREER_SKILLS[selectedCareer]) : new Set();
+
+  const CC = isDark?'#85B7EB':'#185FA5';
+  const KC = isDark?'#5DCAA5':'#0F6E56';
+  const SC = isDark?'#FAC775':'#854F0B';
+  const EC = isDark?'#AFA9EC':'#534AB7';
+
+  const positions = {};
+  COURSES.forEach((c,i)   => positions[c.id] = {x:74,  y:30+i*48});
+  SKILLS.forEach((s,i)    => positions[s.id] = {x:420, y:24+i*48});
+  CAREERS.forEach((k,i)   => positions[k.id] = {x:806, y:90+i*68});
+  ELECTIVES.forEach((e,i) => positions[e.id] = {x:614, y:24+i*48});
+
+  let lines = '';
+
+  COURSES.forEach(c => {
+    (COURSE_SKILLS[c.id]||[]).forEach(sk => {
+      const active = selectedCourses.has(c.id);
+      const p1=positions[c.id], p2=positions[sk];
+      lines += `<line x1="${p1.x+60}" y1="${p1.y}" x2="${p2.x-44}" y2="${p2.y}"
+        stroke="${active?CC:edgeDim}" stroke-width="${active?1.5:.5}" opacity="${active?.7:.9}"/>`;
+    });
+  });
+
+  if (selectedCareer) {
+    (CAREER_SKILLS[selectedCareer]||[]).forEach(sk => {
+      const p1=positions[selectedCareer], p2=positions[sk];
+      lines += `<line x1="${p1.x-60}" y1="${p1.y}" x2="${p2.x+44}" y2="${p2.y}"
+        stroke="${KC}" stroke-width="1.5" opacity=".6"/>`;
+    });
+    ELECTIVES.forEach(e => {
+      const bridge = (ELECTIVE_SKILLS[e.id]||[]).filter(s=>careerSkills.has(s));
+      bridge.forEach(sk => {
+        const p1=positions[e.id], p2=positions[sk];
+        lines += `<line x1="${p1.x-44}" y1="${p1.y}" x2="${p2.x+44}" y2="${p2.y}"
+          stroke="${EC}" stroke-width="1" opacity=".45"/>`;
+      });
+    });
+  }
+
+  const node = (id, label, color, isActive) => {
+    const p=positions[id];
+    const short = label.length>15 ? label.slice(0,14)+'…' : label;
+    const fill   = isActive ? color+'22' : 'none';
+    const stroke = isActive ? color : edgeDim;
+    const tc     = isActive ? color : mutedCol;
+    const fw     = isActive ? '500' : '400';
+    return `<g style="cursor:default">
+      <rect x="${p.x-44}" y="${p.y-14}" width="88" height="28" rx="6"
+        fill="${fill}" stroke="${stroke}" stroke-width="${isActive?.8:.4}"/>
+      <text x="${p.x}" y="${p.y+1}" text-anchor="middle" dominant-baseline="central"
+        font-size="11" fill="${tc}" font-family="Inter,sans-serif" font-weight="${fw}">${short}</text>
+    </g>`;
+  };
+
+  let nodes = '';
+  SKILLS.forEach(s   => nodes += node(s.id, s.label, SC, courseSkills.has(s.id)||careerSkills.has(s.id)));
+  COURSES.forEach(c  => nodes += node(c.id, c.label, CC, selectedCourses.has(c.id)));
+  CAREERS.forEach(k  => nodes += node(k.id, k.label, KC, selectedCareer===k.id));
+  ELECTIVES.forEach(e => {
+    const hasbridge = selectedCareer && (ELECTIVE_SKILLS[e.id]||[]).some(s=>careerSkills.has(s));
+    nodes += node(e.id, e.label, EC, hasbridge || !selectedCareer);
+  });
+
+  const colLabels = `
+    <text x="74"  y="10" text-anchor="middle" font-size="10" fill="${mutedCol}" font-family="Inter,sans-serif" font-weight="600" letter-spacing=".06em">COURSES</text>
+    <text x="420" y="10" text-anchor="middle" font-size="10" fill="${mutedCol}" font-family="Inter,sans-serif" font-weight="600" letter-spacing=".06em">SKILLS</text>
+    <text x="614" y="10" text-anchor="middle" font-size="10" fill="${mutedCol}" font-family="Inter,sans-serif" font-weight="600" letter-spacing=".06em">ELECTIVES</text>
+    <text x="806" y="10" text-anchor="middle" font-size="10" fill="${mutedCol}" font-family="Inter,sans-serif" font-weight="600" letter-spacing=".06em">CAREERS</text>`;
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = `<rect width="${W}" height="${H}" fill="${bgCol}"/>${lines}${nodes}${colLabels}`;
+}
+
+function buildChips() {
+  const cc = document.getElementById('course-chips');
+  const kc = document.getElementById('career-chips');
+  COURSES.forEach(c => {
+    const el = document.createElement('button');
+    el.className='chip'; el.textContent=c.label;
+    el.onclick = () => {
+      if (selectedCourses.has(c.id)) { selectedCourses.delete(c.id); el.classList.remove('active-course'); }
+      else { selectedCourses.add(c.id); el.classList.add('active-course'); }
+      render();
+    };
+    cc.appendChild(el);
+  });
+  CAREERS.forEach(k => {
+    const el = document.createElement('button');
+    el.className='chip'; el.textContent=k.label;
+    el.onclick = () => {
+      document.querySelectorAll('#career-chips .chip').forEach(c=>c.classList.remove('active-career'));
+      if (selectedCareer===k.id) { selectedCareer=null; }
+      else { selectedCareer=k.id; el.classList.add('active-career'); }
+      render();
+    };
+    kc.appendChild(el);
+  });
+}
+
+buildChips();
+render();
+
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', render);
+</script>
+</body>
+</html>
